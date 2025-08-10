@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>To-Do List</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f4f7fc;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    h1 {
+        margin-top: 20px;
+        color: #333;
+    }
+    .container {
+        background: #fff;
+        padding: 20px;
+        border-radius: 10px;
+        width: 90%;
+        max-width: 600px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    .task-input {
+        display: flex;
+        gap: 10px;
+    }
+    input[type="text"] {
+        flex: 1;
+        padding: 10px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        outline: none;
+    }
+    button {
+        background: #4CAF50;
+        color: white;
+        border: none;
+        padding: 10px 15px;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+    button:hover {
+        background: #45a049;
+    }
+    .task-list {
+        margin-top: 20px;
+    }
+    .task {
+        background: #f9f9f9;
+        padding: 10px;
+        margin-bottom: 8px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        transition: background 0.3s;
+    }
+    .task.completed {
+        text-decoration: line-through;
+        background: #e0ffe0;
+    }
+    .task input[type="checkbox"] {
+        margin-right: 10px;
+    }
+    .actions button {
+        margin-left: 5px;
+        background: #f44336;
+    }
+    .actions button.edit {
+        background: #2196F3;
+    }
+    .actions button:hover {
+        opacity: 0.9;
+    }
+</style>
+</head>
+<body>
+
+<h1>My To-Do List</h1>
+<div class="container">
+    <div class="task-input">
+        <input type="text" id="newTask" placeholder="Enter a new task...">
+        <button onclick="addTask()">Add</button>
+    </div>
+    <div class="task-list" id="taskList"></div>
+</div>
+
+<script>
+const API_URL = "http://localhost:8080/api/tasks";
+
+// Load tasks on page load
+window.onload = fetchTasks;
+
+function fetchTasks() {
+    fetch(API_URL)
+        .then(res => res.json())
+        .then(tasks => {
+            const taskList = document.getElementById("taskList");
+            taskList.innerHTML = "";
+            tasks.forEach(task => renderTask(task));
+        });
+}
+
+function renderTask(task) {
+    const taskList = document.getElementById("taskList");
+    const taskDiv = document.createElement("div");
+    taskDiv.className = "task" + (task.completed ? " completed" : "");
+
+    const taskContent = document.createElement("div");
+    taskContent.style.display = "flex";
+    taskContent.style.alignItems = "center";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = task.completed;
+    checkbox.onchange = () => toggleTask(task.id, checkbox.checked);
+
+    const description = document.createElement("span");
+    description.textContent = task.description;
+    description.style.marginLeft = "10px";
+
+    taskContent.appendChild(checkbox);
+    taskContent.appendChild(description);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const editBtn = document.createElement("button");
+    editBtn.textContent = "Edit";
+    editBtn.className = "edit";
+    editBtn.onclick = () => editTask(task);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.textContent = "Delete";
+    deleteBtn.onclick = () => deleteTask(task.id);
+
+    actions.appendChild(editBtn);
+    actions.appendChild(deleteBtn);
+
+    taskDiv.appendChild(taskContent);
+    taskDiv.appendChild(actions);
+
+    taskList.appendChild(taskDiv);
+}
+
+function addTask() {
+    const desc = document.getElementById("newTask").value.trim();
+    if (!desc) return;
+
+    fetch(API_URL, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({description: desc, completed: false})
+    }).then(() => {
+        document.getElementById("newTask").value = "";
+        fetchTasks();
+    });
+}
+
+function editTask(task) {
+    const newDesc = prompt("Edit task description:", task.description);
+    if (newDesc !== null) {
+        fetch(`${API_URL}/${task.id}`, {
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({description: newDesc, completed: task.completed})
+        }).then(fetchTasks);
+    }
+}
+
+function toggleTask(id, completed) {
+    fetch(`${API_URL}/${id}`)
+        .then(res => res.json())
+        .then(task => {
+            task.completed = completed;
+            fetch(`${API_URL}/${id}`, {
+                method: "PUT",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(task)
+            }).then(fetchTasks);
+        });
+}
+
+function deleteTask(id) {
+    fetch(`${API_URL}/${id}`, {method: "DELETE"})
+        .then(fetchTasks);
+}
+</script>
+
+</body>
+</html>
